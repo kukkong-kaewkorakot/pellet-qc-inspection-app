@@ -1,430 +1,158 @@
-# QC_Toray_App — Project Documentation
+# Pellet Quality Inspection App
 
+A Windows desktop application for quality inspection of resin pellets. It sits between the operator, the VisionMaster machine vision software (over TCP) and a SQL Server database.
 
-## Table of Contents
-- Project overview
-- Solution layout
-- Module-by-module documentation (template)
+**Built with:** C#, .NET 8, WPF, SQL Server, TCP sockets
 
+## Highlights
 
----
+- Asynchronous TCP client that sends capture and measurement commands to VisionMaster and fills the results into the screen
+- Database access through views and stored procedures, with timeouts so a slow server does not freeze the screen
+- Screens for lot tracking, sample types, inspection limits and patterns
+- Keyboard-driven inspection flow for operators
+- Export to CSV, Excel and PDF
 
-## Project overview
-For this project be a middleware for user can interface with camera software throught this application and handling database SQL server
+> **Status: in development.** Several screens still use sample data or are not yet connected. See [Current status](#current-status).
 
----
+## How it fits together
 
-## Solution layout
-There are 3 namespaces
-- QC_Toray_App_v3
-  - /image
-  - /library
-    - ConsoleHelper.cs
-    - HandleDatabase.dll
-    - System.Data.SqlClient.dll
-    - TcpClientService.cs
-    - TCPClientViewModel.cs
-    - TcpConfig.cs
-  - /UserConrtrol
-    - BatchCell_UserControl.xaml
-    - LoginUserControl.xaml
-    - LotOverviewUserControl.xaml
-    - MainTable_UserControl.xaml
-    - ManagePattern_UserControl.xaml
-    - Master_UserControl.xaml
-    - OperationUserControl.xaml
-    - Report1_UserControl.xaml
-    - Report2_UserControl.xaml
-    - SetPattern_UserControl.xaml
-    - SetSampleType_UserControl.xaml
-    - UniformGrid_Master_UserControl
-  - /Windows
-    - AddLot_Window.xaml
-    - BatchDiameterDatail_Window.xaml
-    - MasterSampleLimit_Window.xaml
-  - AppVar.cs
-  - Batch_Class.cs
-  - MainWindow.xaml
+```
+                 TCP (default port 7930)
+  VisionMaster   <----------------------->  Inspection app <------>  SQL Server
+ (grab image, measure, defects)             (operator UI)           (camera_inspection)
+```
 
----
+## Requirements
 
-## Module-by-file documentation (template)
+- Windows
+- .NET 8 SDK, or Visual Studio 2022 with the *.NET desktop development* workload
+- SQL Server (the default settings expect SQL Server Express)
+- VisionMaster, set up to listen on TCP, for measurement features
 
-Module MainWindow
-  - Path: `QC_Toray_App_v3/MainWindow.cs` 
-  - Purpose: Main Window
-  - Public API (classes/functions)
-    - Class MainWindow
-      - Properties:
-        - string LotData
-        - string GradeData
-        - string OrderNo
-        - string BatchNum
-      - Private method 
-        - ListViewMenu_SelectionChanged
-          - Summary: Change page
-        - OpenConsoleWindows
-          - Summary: Open console for debugging
-        - OnUpdateLotAndGradeData
-          - Summary: Update all properties function
-        - OnChangeUserName
-          - Summary: Update username function
+## Build and run
 
----        
-### Library
+1. Clone the repository.
+2. Open the solution (`.sln`) file in Visual Studio.
+3. Set the main application (not the `dummy_` projects) as the startup project.
+4. Press **F5**.
 
-Module: ConsoleHelper
-- Path: `QC_Toray_App_v3/library/ConsoleHelper.cs`
-- Purpose: Display Console for debugging is used MainWindow.cs
-- Public API (classes/functions)
-  - Class: ConsoleHelper
-    - Summary: Display console for debugging  
+A console window opens with the app and shows debug messages.
 
-Module: HandleDatabase
-- Path: `QC_Toray_App_v3/library/HandleDatabase.dll`
-- Purpose: Handling data in app. with database table
-- Public API (class/functions)
-  - Class: DatabaseHandler
-    - Summary: Instance for database handling 
-    - Constructiors:
-      - DatabaseHandler(string connectionString) -> use connectionString from SQL server
-    - Public methods:
-      - GetTableDatabaseAsDataTable(string tableName)
-        - Summary: `select * from tableName`
-        - Parameters: DataTable dt
-        - Returns: DataTable dt
-      - GetTableDatabaseAsDataTableWithCondition(string tableName, string condition)
-        - Summary: `select * from tableName where condition`
-        - Parameters: DataTable dt
-        - Returns: DataTable dt
-      - UpdateDataInTableById(Dictionary<string, object> updateValues, string tableName, string idColumnName, int idValue)
-        - Summary: `update set updateValues.Key = updateValues.Value from tableName where idColumnName = idValue`
-        - Parameters Dictionary<string, object> updateValues {string columnName: value}
-        - Returns: true if success
-      - ExecuteStoredProcedure(string procedureName, Dictionary<string, object> parameters, bool outputExisted = false, string outputParamName = null)
-        - Summary: execute procedure
-        - Parameters: Dictionary<string, object> parameters {string parameterName, value}
-        - return DataSet of procedure output
+## Configuration
 
-Module: DatabaseConfig
-  - Path: `QC_Toray_App_v3/library/DatabaseConfig.cs`
-  - Purpose: Collect Table name, ConnectionString and Stored Procedure Name
-  -  Public API (class/functions)
-     - Class DatabaseConfig
-        - Summary: Instance for DatabaseConfig
-        - Constructiors:
-          - None
-        - Public methods: Returns string value from Setting.setting
-          - ConnectionString1
-          - ConnectionString2
-          - LotOverviewTableName
-          - SampleGroupTableName
-          - MasterSampleLimitTableName
-          - MasterSampleItemTableName
-          - MasterPatternTableName
-          - MasterGradePatternTableName
-          - MasterDiameterTableName 
-          - AddLotStoredProcedure
-          - UpdateOrInsertMasterSampleItemProcedure
-          - InserOrUpdateMasterPatternProcedure
-          - TimeoutMs {Returns int}
-      
-Module: TCPClientViewModel
-  - Path: `QC_Toray_App_v3/library/TCPClientViewModel.cs`
-  - Purpose : Be a model to handle tcp communication
-  - Public API (class/functions)
-    - Class TCPClientViewModel
-      - Public methods:
-        - ConnectToServerAsync()
-          - Summary: Connect to TCP server
-        - DisconnectFromServerAsync()
-          - Summary: Disconnect from TCP server
-        - SendDataAsync(string data)
-          - Summary: `Send data to TCP Server`
-      - Public events:
-        - Action<string> MessageReceived
-          - Summary: `for add event triger when message receive`
-        - Action<bool> ConnectionStatusChanged
-          - Summary: `for add event triger when connection status change`
-Module: TcpConfig
-  - Path: `QC_Toray_App_v3/library/TCPClientViewModel.cs` 
-  - Purpose: Collect TCP config that get from setting.setting
-  - Public API (class/functions)
-    - Class TcpConfig
-      - Public methods:
-        - string TcpServerIp
-        - int TcpServerPort
+Settings are in the main project's `Properties/Settings.settings` (copied into `App.config`). **Edit them for your environment before running.**
 
-Module LoginUserControl
-  - Path: `QC_Toray_App_v3/UserControl/LoginUserControl.xaml`
-  - Purpose: keep function for Login Page
-  - Public API (class/function)
-    - Class LoginUserControl
-      - Public method:
-        - Login_Button_Clicked 
-          - Summary: Click to trigger LoginProcess event
-        - Enter_Pressed
-          - Summary: Press Enter trigger LoginProcess event
-        - LoginProcess(string username, string password)
-          - Summary: function when LoginProcess event happened for verify username, pasword and change page and username
-        - VerifyLogin(string user, string pass)
-          - Summary: verify username, pasword and change page and username function
-          - Returns: login result 
-        - ChangePageRequested
-          - Summary: Trigger this function to change page
-        - ChangeUserName
-          - Summary: Trigger this function to change current username
----
-### Window
-Module AddLot_Window
-  - Path: `QC_Toray_App_v3/Windows/AddLot_Window.xaml`
-  - Purpose: use when disire to add sample type in Set Sample Group Page
-  - Public API (class/function)
-    - Class AddLot_Window
-      - Properties:
-        - Result -> string
-        - Message -> string
-      - Private method:
-        - btnAddLot_Click
-          - Summary: excecute procedure and send bool result to Set Sample Group Page
+| Setting | Purpose |
+|---|---|
+| `DatabaseConnectionString1` | Main database (`camera_inspection`) |
+| `DatabaseConnectionString2` | Test database (`test_app_db`) |
+| `ServerIp`, `ServerPort` | Address of VisionMaster |
+| `...Table`, `...Procedure` | Names of the database tables and stored procedures |
 
-Module BatchDiameterDatail_Window
-  - Path: `QC_Toray_App_v3/Windows/BatchDiameterDatail_Window.xaml`
-  - Purpose: be pop up in lot overview page to measure diameter AB and L
-  - Public API (class/function)
-    - Class BatchDiameterDatail_Window
-      - Properties:
-        - Result -> string
-        - Message -> string
-      - Private method:
-        - BatchDiameterDetail_Winodws_Loaded
-          - Summary: load tcp event to viewTcpModel
-        - UpdateBatchDiameterTable
-          - Summary: a function to call message processing function and load to UI 
-        - btnSaveDiameterData_Clicked
-          - Summary: Save data to somewhere?
-        - btnTcpStatus_Clicked
-          - Summary: for toggling connection tcp status
-        - btnMeasureL_Clicked
-          - Summary: Click to trigger measure L diameter
-        - btnMeasureAB_Clicked
-          - Summary: Click to trigger measure Ab diameter
+Replace the connection strings with your own, use an account with only the rights the app needs, and do not commit real credentials.
 
-Module MasterSampleLimit_Window.xaml
-  - Path: `QC_Toray_App_v3/Windows/MasterSampleLimit_Window.xaml.xaml`
-  - Purpose: be pop up in set sample type page for adding and updating master sample limit
-  - Public API (class/function)
-    - Class MasterSampleLimit_Window.xaml
-      - Properties:
-        - Result -> string
-        - Message -> string
-      - Private method:
-        - MasterSampleLimit_Window_Loaded
-          - Summary: call LoadDataGrid function when application loaded
-        - LoadDataGrid
-          - Summary: a function to call function that getting data from DB and load to data grid 
-        - LoadRowDataToItemList
-          - Summary: Load data to ItemList that be ItemSource to data grid
-        - LoadSampleItemName
-          - Summary: Update item name to list
-        - LoadMasterSampleLimitFromDatabase
-          - Summary: Get master sample limit from tb_master_sample_limit
-        - btnSave_Click
-          - Summary: Click to trigger to save data in data grid to tb_master_sample_limit
-        - SaveAllRowToDatabase
-          - Summary: Update or insert data grid for all row with loop
-        - SaveEachRowDataToDatabase
-          - Summary: Update or insert data grid each row by usp_UpdateOrInsertMasterSampleLimit 
-        - GetParameterInputDictionary -> Dictionary<string, object>
-          - Summary: for preparing parameter to procedure
-          - Returns: itemDataDict
-    - Class ItemData
-      - Summary: for be element to binding per row
-      - Properties:
-        - Items -> string
-        - MaxOKQty -> string
-        - RangeMin -> string
-        - RangeMax -> string
-        - SampleId -> int
+## Database
 
+The database scripts are not included in this repository. The app expects these objects:
 
----
-### UserControl
-Module MainTable_UserControl
-  - Path: `QC_Toray_App_v3/UserControl/MainTable_UserControl.xaml`
-  - Purpose: keep function for MainTable Page
-  - Public API (class/function)
-    - Class MainTable_UserControl
-      - Public method:
-        - tableGrid_SelectionCellChanged
-          - Summary: Click cell to trigger change page and grade, lot data
-        - LoadDataFromDatabase
-          - Summary: Get data from uv_lot_onprocess and load to data grid 
-        - ConfigureDataGrid()
-          - Summary: Set data grid configuration
-        - btnAddLot_Click
-          - Summary: Click button to trigger this event to add new data to database and renew load data grid 
-        - FilterTableBySearch(string query)
-          - Summary: function for filtering data in data grid
-        - txbSearch_TextChanged
-          - Summary: event for filtering data in data grid
-        - ChangePageRequested
-          - Summary: Trigger this function to change page
-        - UpdateLotAndGradeData
-          - Summary: Trigger this function to change lot and grade data
+| Name | Type | Used for |
+|---|---|---|
+| `uv_lot_onprocess` | View | Lot Table screen |
+| `tb_master_SamepleGroupName` | Table | Sample types |
+| `tb_master_sample_item` | Table | Inspection items |
+| `tb_master_sample_limit` | Table | Limits per sample type |
+| `tb_master_pattern` | Table | Patterns |
+| `tb_master_grade_pattern` | Table | Pattern assigned to each grade |
+| `tb_master_daimeter` | Table | Pellet diameter limits |
+| `usp_authenticate_user` | Procedure | Login |
+| `usp_lot_add` | Procedure | Add a lot |
+| `usp_UpdateOrInsertMasterSampleLimit` | Procedure | Save sample limits |
+| `usp_insert_or_update_master_pattern` | Procedure | Save patterns |
 
-Module ManagePattern_UserControl
-  - Path: `QC_Toray_App_v3/UserControl/ManagePattern_UserControl.xaml`
-  - Purpose: keep function for ManagePattern Page
-  - Public API (class/function)
-    - Class ManagePattern_UserControl
-      - Public method:
-        - ManagePattern_UserControl_Loaded
-          - Summary: event for getting data from tb_master_pattern and load to data grid
-        - LoadDataToDataGrid()
-          - Summary: function to get data from tb_master_pattern and load to data grid 
-        - AddPatternDataToList
-          - Summary: function to load DataTable to datagrid
-        - btnAdd_Click
-          - Summary: Click button to trigger this event to add new data data grid 
-        - btnSave_Click
-          - Summary: Click button to trigger this event to Insert and update database by procedure
-        - txbSearch_TextChanged
-          - Summary: event for filtering data in data grid
-        - ChangePageRequested
-          - Summary: Trigger this function to change page
-    - Class PatternItem
-      - Summary: class for binding data to data grid 
-      - Properties:
-        - No -> int 
-        - Name -> string
-        - Description -> string
+Some names contain spelling mistakes (`Sameple`, `daimeter`). They are written here as the app uses them.
 
-Module SetPattern_UserControl
-  - Path: `QC_Toray_App_v3/UserControl/SetPattern_UserControl.xaml`
-  - Purpose: keep function for SetPattern Page
-  - Public API (class/function)
-    - Class SetPattern_UserControl
-      - Public method:
-        - UserControl_Loaded
-          - Summary: event for getting data from tb_master_grade_pattern and load to data grid
-        - LoadGradeItemsFromDatabaseAsync()
-          - Summary: event to get data from tb_master_grade_pattern and load to data grid 
-        - GetDataTableFromDatabaseAsync
-          - Summary: function get data from tb_master_pattern make convert to dictionary
-        - ProcessAndBindData
-          - Summary: Binding data to GradeItems that be ItemSource to data grid 
-        - PatternComboBox_SelectionChanged
-          - Summary: trigger this event when combo box selectiong change selected in GradeItem and update database
-        - UpdatePatternIdToDatabaseAsync
-          - Summary: update database function at tb_master_grade_pattern
-        
-    - Class GradeItem
-      - Summary: class for binding data to data grid 
-      - Properties:
-        - No -> int 
-        - Grade -> string 
-        - GradeCode -> string 
-        - UpdateDate -> DataTime 
-        - UpdateBy -> string 
-        - Pattern -> string 
-        - Description -> string 
+Most database loads time out after 2 seconds.
 
-Module SetSampleType_UserControl
-  - Path: `QC_Toray_App_v3/UserControl/SetSampleType_UserControl.xaml`
-  - Purpose: keep function for SetSampleType Page
-  - Public API (class/function)
-    - Class SetSampleType_UserControl
-      - Public method:
-        - SetSampleType_UserControl_Loaded
-          - Summary: event for getting data from tb_master_grade_pattern and load to data grid
-        - LoadSampleType()
-          - Summary: function to get data from tb_master_grade_pattern and load to data grid 
-        - btnAdd_Click
-          - Summary: Click button to trigger pop up MasterSampleLimit window 
-        
+## Screens
 
-Module OperationUserControl
-  - Path: `QC_Toray_App_v3/UserControl/OperationUserControl.xaml`
-  - Purpose: keep function for Operation Pop up
-  - Public API (class/function)
-    - Class OperationUserControl
-      - Public method:
-        - SetSampleType_UserControl_Loaded
-          - Summary: event for getting data from tb_master_grade_pattern and load to data grid
-        - LoadSampleType()
-          - Summary: function to get data from tb_master_grade_pattern and load to data grid 
-        - AddPatternDataToList
-          - Summary: function to load DataTable to datagrid
-        - btnAdd_Click
-          - Summary: Click button to trigger this event to add new data data grid 
-        - btnSave_Click
-          - Summary: Click button to trigger this event to Insert and update database by procedure
-        - txbSearch_TextChanged
-          - Summary: event for filtering data in data grid
-        - ChangePageRequested
-          - Summary: Trigger this function to change page
- 
-Module LotOverviewUserControl
-  - Path: `QC_Toray_App_v3/UserControl/LotOverviewUserControl.xaml`
-  - Purpose: keep function for LotOverview Page
-  - Public API (class/function)
-    - Class LotOverviewUserControl
-      - Constructors:
-        - string orderNo
-        - string lotData
-        - string gradeData
-      - Public method:
-        - LotOverviewUserControl_Loaded
-          - Summary: event for call get database and binding data 
-        - txbBatchNumber_MouseDoubleClick
-          - Summary: event for pop out BatchDiameterDatail_Window for measurement
-        - btnInitial_Click
-          - Summary: before be next camera opeation need to click initialize button 
-        - txbBatchStart_KeyDown
-          - Summary: press enter at textbox to get start batch number 
-        - txbSearch_TextChanged
-          - Summary: event for filtering data in data grid
-        - ToggleIsEnableBatchItem
-          - Summary: Toggle enable some UI
-    - Class LotOverviewViewModel
-      - Summary: class for binding data to data grid 
-      - Properties:
-        [for combo box]
-        - SampleGroups -> SampleGroup 
-        - SelectedSampleGroup -> SampleGroup  
-        - Patterns -> Pattern 
-        - SelectedPattern -> Pattern 
-        - ItemDiameters -> ItemDiameter 
-        - SelectedItemDiameter -> ItemDiameter 
-      - Public method:
-        - LoadSampleGroupAsync
-          - Summary: event to get database table and binding to combo box
-        - LoadPatternAsync
-          - Summary: event to get database table and binding to combo box
-        - LoadItemDiameter
-          - Summary: event to get database table and binding to combo box
+| Menu | What it does |
+|---|---|
+| **Login** | Sign in. The other menus stay disabled until then. |
+| **Lot Table** | Lots in progress. Add a lot, export, and select a row to open it. |
+| **Lot Overview** | Batches for the selected lot. Double-click a batch to inspect it, or open the pellet diameter window. |
+| **Set Sample Type** | Create and edit sample types and their limits. |
+| **Set Manage Pattern** | Create and edit patterns. |
+| **Set Pattern** | Assign a pattern to each grade. |
+| **Operating** | Menu entry only. The inspection window opens from a batch in Lot Overview. |
+| **Report 1 / Report 2** | Inspection reports with CSV, Excel and PDF export. |
+| **Master Configuration** | Master defect values. |
 
-Module OperationUserControl
-  - Path: `QC_Toray_App_v3/UserControl/OperationUserControl.xaml`
-  - Purpose: keep function for Operation Page
-  - Public API (class/function)
-    - Class OperationUserControl
-      - Constructors:
-        - orderNo -> string
-        - lotData -> string
-        - gradeData -> string
-      - Public method:
-        - OperationUserControl_Loaded
-          - Summary: event for binding function event to TCP viewModel 
-        - OnMessageReceivedFromServer
-          - Summary: event for hamdling whem messgae recieve from tcp server
-        - InitialSampleImageButtonLoading
-          - Summary: Add button to display image 
-        - Window_PreviewKeyDown
-          - Summary: press spacebar to move to next sample process 
-        - SummaryDefecAllType
-          - Summary: when process move to summary it will automically sum data from all sample
-        
+### Inspection window
 
----
+| Key / button | Action |
+|---|---|
+| **Space** | Capture an image for the current sample |
+| **Enter** | Confirm the current sample and move to the next (5 samples, then a summary) |
+| **OK** / **NG** | Close the window and mark the batch |
+
+## VisionMaster protocol
+
+The app connects to VisionMaster as a TCP client.
+
+**App to VisionMaster** (UTF-8 text, ends with a newline)
+
+| Message | Meaning |
+|---|---|
+| `grabM` | Capture an image |
+| `grabM,<lot>_<grade>_<batch>_sample<n>.jpg` | Capture and save under this name |
+| `measureL` | Measure pellet length |
+| `measureAB` | Measure pellet A and B diameters |
+| `resetDefects987654321` | Reset the defect counts |
+
+**VisionMaster to app** (a leading `STX` and trailing `ETX` are removed if present)
+
+- **Defect counts:** 23 comma-separated `name:value` pairs, in the same order as the fields on screen.
+- **Diameter results:** a type field `0:L` or `0:AB`, followed by 30 comma-separated entries that start with the pellet number (`1`–`30`).
+
+Each TCP read is treated as one complete message.
+
+Sample images are read from a `SampleImages` folder next to the executable.
+
+## Current status
+
+| Area | State |
+|---|---|
+| Login | **Not secure yet.** Clicking the Login button signs in without checking the password. Pressing Enter calls the database, but any result set counts as success. |
+| Report 1, Report 2 | Show hard-coded sample data |
+| Saving inspection results | Code exists but is not called |
+| Saving diameter results | Collected in the window but not written to the database |
+| Lot Overview **Record** and **Send Data** | Placeholders |
+| Master Configuration | Layout with fixed values only |
+| Operator name in inspection | Fixed placeholder |
+
+## Project structure
+
+```
+repository/
+├── <solution>.sln
+├── <main application>/
+│   ├── MainWindow.xaml           Window and side menu
+│   ├── AppVar.cs                 Shared state (current user, login)
+│   ├── Batch_Class.cs            Batch inspection data
+│   ├── UserControl/              One file per screen
+│   ├── Element_UserControl/      Reusable UI parts
+│   ├── Windows/                  Pop-up windows
+│   ├── library/                  Database settings, TCP client, HandleDatabase.dll
+│   ├── Properties/               Settings and publish profile
+│   └── image/, Fonts/            Assets
+├── dummy_project/                Small app for testing TCP communication
+└── dummy_Test_DB_console_app/    Console app for testing database access
+```
+
+## Main libraries
+
+- `HandleDatabase.dll`: database helper, included as a binary in `library/`
+- MahApps.Metro, MaterialDesignThemes, Extended.Wpf.Toolkit: user interface
+- EPPlus: Excel export (the code sets the non-commercial license; a company deployment needs a commercial one)
+- iTextSharp 5: PDF export (AGPL or commercial license)
+- System.Data.SqlClient: SQL Server access
